@@ -9,7 +9,10 @@ concurrency:
   group: npm-release
   cancel-in-progress: false
 jobs:
+  check:
+    uses: ./.github/workflows/check.yml
   publish:
+    needs: check
     if: vars.NPM_RELEASES_ENABLED == 'true'
     runs-on: ubuntu-latest
     permissions:

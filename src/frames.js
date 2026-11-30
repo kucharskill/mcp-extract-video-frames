@@ -61,7 +61,7 @@ export async function renderSelectedFrames(source, directory, timeline, options,
     const indices = selected.map((sample) => `eq(n,${sample.index})`).join("+");
     await writeFile(script, `[0:V:0]${settings.filter},select='${indices}',scale=-2:'min(ih,${options.frameMaxHeight})'[frames]`);
     try {
-      await runFfmpeg(["-loglevel", "error", "-y", "-i", source, "-filter_complex_script", script, "-map", "[frames]", "-fps_mode", "vfr", "-enc_time_base", "1:1000", join(directory, "sample-%012d.png")], { signal: options.signal });
+      await runFfmpeg(["-loglevel", "error", "-y", "-i", source, "-/filter_complex", script, "-map", "[frames]", "-fps_mode", "vfr", "-enc_time_base", "1:1000", join(directory, "sample-%012d.png")], { signal: options.signal });
     } finally { await rm(script, { force: true }); }
     const files = (await readdir(directory)).filter((name) => /^sample-\d+\.png$/.test(name));
     if (files.length !== selected.length) throw new Error("Selected frame count does not match extracted images.");

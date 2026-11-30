@@ -6,16 +6,17 @@ import { execFileSync } from "node:child_process";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { extractFrames, loadConfig, timelineSchema } from "../src/index.js";
-import { getFfmpegCommand } from "../src/ffmpeg-command.js";
+import { resolveBinary } from "mcp-ffmpeg-runtime";
 import { describeSample, selectFrames } from "../src/frame-selection.js";
 import { originalTime } from "../src/timeline.js";
 import { getToolManifest } from "../src/tools.js";
 
 async function temporary(){await mkdir(".tmp",{recursive:true});return mkdtemp(resolve(".tmp","frames-"));}
-const ffmpeg = (args)=>execFileSync(getFfmpegCommand(),["-nostdin","-hide_banner","-loglevel","error","-y",...args],{stdio:"pipe"});
+let fixtureRuntime;
+const ffmpeg = async (args)=>execFileSync((await (fixtureRuntime ??= resolveBinary("ffmpeg"))).command,["-nostdin","-hide_banner","-loglevel","error","-y",...args],{stdio:"pipe"});
 async function fixture(directory){
   const file=join(directory,"movie with spaces & unicode-ż.mkv");
-  ffmpeg(["-f","lavfi","-i","testsrc2=size=96x64:rate=10:duration=4","-c:v","mpeg4",file]);
+  await ffmpeg(["-f","lavfi","-i","testsrc2=size=96x64:rate=10:duration=4","-c:v","mpeg4",file]);
   return file;
 }
 test("environment defaults, explicit overrides and retained timelines are validated",async()=>{

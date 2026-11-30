@@ -5,15 +5,41 @@
   "type": "module",
   "license": "MIT",
   "author": "Łukasz Kucharski",
-  "repository": { "type": "git", "url": "git+https://github.com/kucharskill/mcp-extract-video-frames.git" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kucharskill/mcp-extract-video-frames.git"
+  },
   "homepage": "https://github.com/kucharskill/mcp-extract-video-frames#readme",
-  "bugs": { "url": "https://github.com/kucharskill/mcp-extract-video-frames/issues" },
-  "keywords": ["mcp", "video", "ffmpeg", "screenshots", "frames"],
-  "engines": { "node": ">=22.18.0" },
-  "bin": { "mcp-extract-video-frames": "bin/cli.js" },
-  "exports": { ".": "./src/index.js", "./options": "./src/options.js" },
-  "files": ["bin/", "src/", "README.md", "LICENSE", ".env.example"],
-  "publishConfig": { "access": "public" },
+  "bugs": {
+    "url": "https://github.com/kucharskill/mcp-extract-video-frames/issues"
+  },
+  "keywords": [
+    "mcp",
+    "video",
+    "ffmpeg",
+    "screenshots",
+    "frames"
+  ],
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "bin": {
+    "mcp-extract-video-frames": "bin/cli.js"
+  },
+  "exports": {
+    ".": "./src/index.js",
+    "./options": "./src/options.js"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "README.md",
+    "LICENSE",
+    ".env.example"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "check": "node scripts/check.mjs",
     "test": "node --test tests/*.test.mjs",
@@ -25,7 +51,10 @@
     "@modelcontextprotocol/server": "^2.4.0",
     "commander": "^15.1.0",
     "dotenv": "^18.0.10",
+    "mcp-ffmpeg-runtime": "latest",
     "zod": "^4.6.7"
   },
-  "devDependencies": { "@modelcontextprotocol/client": "^2.4.0" }
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.4.0"
+  }
 }

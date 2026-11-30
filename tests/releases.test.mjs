@@ -24,7 +24,7 @@ test("the automatic publisher resumes one failed version then releases every que
     await mkdir(repo); git("init", "-b", "main"); git("init", "--bare", remote);
     git("config", "user.name", "Release Test"); git("config", "user.email", "test@example.invalid");
     git("config", "commit.gpgsign", "false"); git("config", "core.hooksPath", join(directory, "no-hooks"));
-    await writeFile(join(repo, "package.json"), JSON.stringify({ name: "fixture", version: "0.1.12" }));
+    await writeFile(join(repo, "package.json"), JSON.stringify({ name: "fixture", version: "0.1.12", dependencies: { "mcp-ffmpeg-runtime": "latest" } }));
     await writeFile(join(repo, "package-lock.json"), JSON.stringify({ version: "0.1.12", packages: { "": { version: "0.1.12" } } }));
     git("add", "."); git("commit", "-m", "Baseline"); const base = git("rev-parse", "HEAD");
     await writeFile(join(repo, "README.md"), "Documentation\n"); git("add", "."); git("commit", "-m", "Document usage"); const first = git("rev-parse", "HEAD");
@@ -32,6 +32,7 @@ test("the automatic publisher resumes one failed version then releases every que
     git("remote", "add", "origin", remote); git("push", "-u", "origin", "main");
     const fakeNpm = join(directory, "npm.cjs"), attempts = join(directory, "attempts.jsonl"), failed = join(directory, "failed");
     await writeFile(fakeNpm, `const fs=require('node:fs');const args=process.argv.slice(2);const pkg=JSON.parse(fs.readFileSync('package.json'));
+      if(args[0]==='update'){if(args[1]!=='mcp-ffmpeg-runtime')throw new Error('Unexpected refresh');const lock=JSON.parse(fs.readFileSync('package-lock.json'));lock.refreshedRuntime='latest';fs.writeFileSync('package-lock.json',JSON.stringify(lock));}
       if(args[0]==='version'){pkg.version=args[1];fs.writeFileSync('package.json',JSON.stringify(pkg));const lock=JSON.parse(fs.readFileSync('package-lock.json'));lock.version=args[1];lock.packages[''].version=args[1];fs.writeFileSync('package-lock.json',JSON.stringify(lock));}
       if(args[1]==='release:publish'){fs.appendFileSync(${JSON.stringify(attempts)},JSON.stringify({version:pkg.version})+'\\n');if(!fs.existsSync(${JSON.stringify(failed)})){fs.writeFileSync(${JSON.stringify(failed)},'');process.exit(9);}}
     `);
@@ -45,6 +46,8 @@ test("the automatic publisher resumes one failed version then releases every que
     await assert.rejects(releaseAll(repo, { base }));
     const assigned = assignedRelease(repo, first);
     assert.equal(assigned.version, "0.1.13"); assert.equal(assignedRelease(repo, second), null);
+    assert.equal(JSON.parse(git("show", `${assigned.commit}:package-lock.json`)).refreshedRuntime,"latest");
+    assert.equal(JSON.parse(git("show", `${assigned.commit}:package.json`)).dependencies["mcp-ffmpeg-runtime"],"latest");
     await releaseAll(repo, { base });
     assert.deepEqual(assignedRelease(repo, first), assigned);
     assert.equal(assignedRelease(repo, second).version, "0.1.14");

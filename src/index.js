@@ -72,7 +72,7 @@ export async function extractFrames(file, { outputDir, timeline, signal, envFile
     if(retained.originalSeconds > duration + 0.1)throw new Error("Timeline extends beyond the source video duration.");
     const settings = frameFilter(retained,options);
     await writeFile(script,`[0:V:0]${settings.filter},scale=96:96:force_original_aspect_ratio=decrease,format=gray,pad=96:96:(ow-iw)/2:(oh-ih)/2,showinfo=checksum=0[frames]`);
-    const scanned = await runFfmpeg(["-loglevel","info","-y","-i",input,"-filter_complex_script",script,"-map","[frames]","-fps_mode","passthrough","-threads","1","-f","rawvideo",scanFile],{signal});
+    const scanned = await runFfmpeg(["-loglevel","info","-y","-i",input,"-/filter_complex",script,"-map","[frames]","-fps_mode","passthrough","-threads","1","-f","rawvideo",scanFile],{signal});
     await writeFile(log,scanned.stderr);
     const result = await renderSelectedFrames(input,directory,retained,{...options,signal},scanFile,scanned.stderr,settings);
     const manifest = result.count ? JSON.parse(await readFile(result.manifest,"utf8")) : {source:input,timestamps:"original",settings:options,frames:[]};
