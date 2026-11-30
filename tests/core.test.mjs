@@ -94,3 +94,26 @@ test("CLI and official MCP client delegate extraction without loading FFmpeg for
     }finally{await client.close();}
   }finally{await rm(directory,{recursive:true,force:true});}
 });
+
+test("discovery does not initialize runtime or use network and omitted preference defaults to latest",async()=>{
+  const directory=await temporary();
+  try{
+    const env={...process.env,FFMPEG_CACHE_DIR:join(directory,"unused-runtime-cache")};
+    delete env.FFMPEG_PREFERRED_RUNTIME;
+    delete env.FFMPEG_PREFER_LOCAL;
+    delete env.FFMPEG_OFFLINE;
+    const script=`
+      import assert from 'node:assert/strict';
+      import {existsSync} from 'node:fs';
+      globalThis.fetch=()=>{throw new Error('Discovery must not access the network');};
+      const runtime=await import('mcp-ffmpeg-runtime');
+      assert.equal(runtime.settings().preferredRuntime,'latest');
+      const {getToolManifest}=await import('./src/tools.js');
+      const manifest=await getToolManifest();
+      assert.equal(existsSync(process.env.FFMPEG_CACHE_DIR),false);
+      console.log(JSON.stringify({name:manifest.tools[0].name,preferredRuntime:runtime.settings().preferredRuntime}));
+    `;
+    const result=JSON.parse(execFileSync(process.execPath,["--input-type=module","-e",script],{env,encoding:"utf8"}));
+    assert.deepEqual(result,{name:"extract_frames",preferredRuntime:"latest"});
+  }finally{await rm(directory,{recursive:true,force:true});}
+});

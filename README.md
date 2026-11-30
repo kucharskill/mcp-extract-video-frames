@@ -7,12 +7,14 @@ from JavaScript, the command line, or an MCP client.
 Requires Node.js 22.18+. FFmpeg is supplied by the JavaScript dependency
 `mcp-ffmpeg-runtime`, declared as `latest` and refreshed when preparing each new
 release. The resolved dependency is saved with the release for reproducible retries.
-At first media use in each process, that runtime checks its current FFmpeg build
-and reuses or updates its binary cache. Subsequent extraction passes reuse the
-resolved command. System FFmpeg and FFprobe are not required. Runtime settings
-such as `FFMPEG_CACHE_DIR`, `FFMPEG_CHANNEL`, `FFMPEG_OFFLINE`, and
-`FFMPEG_PREFER_LOCAL` are handled by mcp-ffmpeg-runtime. Offline or local preference
-can opt out of downloading the current build. FFmpeg has its own licenses.
+The extractor omits a runtime preference, so the shared runtime defaults to
+`latest`. It manages the binary cache and its 24-hour catalog update checks.
+Subsequent extraction passes in the same process reuse the resolved command.
+System FFmpeg and FFprobe are not required. Optional runtime environment settings
+include `FFMPEG_CACHE_DIR`, `FFMPEG_CHANNEL`, `FFMPEG_OFFLINE`, and
+`FFMPEG_PREFERRED_RUNTIME`. The latter accepts `latest`, `cached`, `local`, an npm
+semver range, or a build ID. Cached/local preferences fall back to latest on a
+miss; offline mode strictly disables network access. FFmpeg has its own licenses.
 
 ## CLI
 
