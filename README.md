@@ -62,7 +62,9 @@ Pass an AbortSignal as `signal` to cancel extraction.
 ```
 
 > [!TIP]
-> The optional [mcpLazyProxy](https://github.com/kucharskill/mcpLazyProxy) helps manage duplicate and orphaned stdio MCP processes. Configure its backend command as `npx -y --prefer-online mcp-extract-video-frames@latest`: each new backend start checks the current package version, including starts after idle shutdown.
+> To limit the impact of duplicate and orphaned MCP processes in applications such as Codex, Claude Code, etc., we recommend running this server through [mcpLazyProxy](https://github.com/kucharskill/mcpLazyProxy).
+
+When mcpLazyProxy starts a new backend with `npx -y --prefer-online` and an `@latest` package reference, npm checks the current version. A running backend uses its installed version until its next start.
 
 Clients requiring a Windows executable path can use `npx.cmd`.
 The `extract_frames` tool takes an absolute `file` path and the same frame settings
