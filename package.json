@@ -1,6 +1,6 @@
 {
   "name": "mcp-extract-video-frames",
-  "version": "0.1.0",
+  "version": "0.1.5",
   "description": "Extract adaptive video screenshots through a JavaScript library, CLI, or MCP server.",
   "type": "module",
   "license": "MIT",
