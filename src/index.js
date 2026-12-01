@@ -39,6 +39,7 @@ async function cached(directory, identity) {
   } catch { return null; }
 }
 export async function extractFrames(file, { outputDir, timeline, signal, envFile, ...overrides } = {}) {
+  signal?.throwIfAborted();
   const input = resolve(file), source = await stat(input,{bigint:true});
   if (!source.isFile()) throw new Error("Expected a local video file.");
   const options = loadConfig(overrides,{envFile});
@@ -49,7 +50,7 @@ export async function extractFrames(file, { outputDir, timeline, signal, envFile
   const directory = outputDir ? resolve(outputDir) : join(tmpdir(),"extract-video-frames",stem+"--"+hash(input).slice(0,12),identity.slice(0,24));
   if (directory === input) throw new Error("Output directory cannot be the source file.");
   const hit = await cached(directory,identity);
-  if (hit) return hit;
+  if (hit) { signal?.throwIfAborted(); return hit; }
   signal?.throwIfAborted();
   await mkdir(directory,{recursive:true});
   const lock = join(directory,".lock");

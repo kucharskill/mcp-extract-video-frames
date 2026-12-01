@@ -74,7 +74,7 @@ test("library extracts bounded PNGs, caches artifacts, repairs missing images an
     await assert.rejects(extractFrames(file,{signal:controller.signal}),/abort/i);
   }finally{await rm(directory,{recursive:true,force:true});}
 });
-test("CLI and official MCP client delegate extraction without loading FFmpeg for discovery",async()=>{
+test("CLI and official MCP client share extraction without loading FFmpeg for discovery",async()=>{
   const directory=await temporary();
   try{
     const file=await fixture(directory);
@@ -82,7 +82,7 @@ test("CLI and official MCP client delegate extraction without loading FFmpeg for
     assert.equal(cli.count,3);
     assert.match(execFileSync(process.execPath,["bin/cli.js","--help"],{encoding:"utf8"}),/--frame-max-count/);
     const client=new Client({name:"frames-test",version:"1"});
-    const transport=new StdioClientTransport({command:process.execPath,args:[resolve("bin/mcp.js")],env:{...process.env,TEMP:directory,TMP:directory,TMPDIR:directory,EXTRACT_VIDEO_FRAMES_DISCOVERY_CACHE_TTL_MS:"0"},stderr:"pipe"});
+    const transport=new StdioClientTransport({command:process.execPath,args:[resolve("bin/mcp.js")],env:{...process.env,TEMP:directory,TMP:directory,TMPDIR:directory,FFMPEG_OFFLINE:"true"},stderr:"pipe"});
     try{
       await client.connect(transport);
       const listed=await client.listTools();

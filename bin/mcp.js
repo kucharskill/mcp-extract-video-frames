@@ -1,12 +1,9 @@
 import { Server, PROTOCOL_VERSION_META_KEY } from "@modelcontextprotocol/server";
 import { serveStdio, StdioServerTransport } from "@modelcontextprotocol/server/stdio";
-import { runCli, resolveCliLaunch } from "../src/mcp/cli-process.js";
-import { createDiscoveryCache } from "../src/mcp/discovery-cache.js";
+import { getToolManifest, executeTool } from "../src/tools.js";
 
-const launch = resolveCliLaunch();
-const discovery = createDiscoveryCache(launch, () => runCli("--tool-manifest", undefined, { launch }));
 let era;
-let invalidation = Promise.resolve();
+const active = new Set();
 class LocalTransport extends StdioServerTransport {
   async start() {
     const dispatch = this.onmessage;
@@ -17,10 +14,6 @@ class LocalTransport extends StdioServerTransport {
         this.send({ jsonrpc: "2.0", id: message.id, result: {} }).catch((error) => this.onerror?.(error));
         return;
       }
-      if (message.method === "notifications/tools/list_changed" && message.id === undefined) {
-        invalidation = discovery.invalidate();
-        return;
-      }
       dispatch?.(message, extra);
     };
     return super.start();
@@ -29,34 +22,38 @@ class LocalTransport extends StdioServerTransport {
 
 async function createServer(context) {
   era = context.era;
-  await invalidation;
-  let manifest = await discovery.get();
+  let manifest = await getToolManifest();
   const server = new Server(manifest.serverInfo, {
     instructions: manifest.serverInfo.description,
     capabilities: { tools: { listChanged: true } },
   });
   server.setRequestHandler("tools/list", async () => {
-    await invalidation;
-    const latest = await discovery.get();
+    const latest = await getToolManifest();
     const changed = JSON.stringify(latest.tools) !== JSON.stringify(manifest.tools);
     manifest = latest;
     if (changed) {
-      await discovery.invalidate();
       await server.sendToolListChanged();
     }
     const { protocol, serverInfo, ...result } = manifest;
     return result;
   });
   server.setRequestHandler("tools/call", async ({ params }, context) => {
-    try {
-      return await runCli("--execute-tool", {
-        protocol: 1, name: params.name, arguments: params.arguments ?? {},
-      }, { signal: context?.mcpReq.signal });
-    } catch (error) {
-      return { isError: true, content: [{ type: "text", text: JSON.stringify({ message: error.message }) }] };
-    }
+    const operation = executeTool(params.name, params.arguments ?? {}, { signal: context.mcpReq.signal });
+    active.add(operation);
+    try { return await operation; }
+    finally { active.delete(operation); }
   });
   return server;
 }
 
-serveStdio(createServer, { transport: new LocalTransport() });
+const handle = serveStdio(createServer, { transport: new LocalTransport() });
+let stopping;
+const stop = () => {
+  stopping ??= (async () => {
+    await handle.close();
+    await Promise.allSettled([...active]);
+  })();
+  stopping.catch(error => { console.error(error.message); process.exitCode = 1; });
+};
+process.once("SIGINT", stop);
+process.once("SIGTERM", stop);

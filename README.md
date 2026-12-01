@@ -61,12 +61,15 @@ Pass an AbortSignal as `signal` to cancel extraction.
 }
 ```
 
+> [!TIP]
+> The optional [mcpLazyProxy](https://github.com/kucharskill/mcpLazyProxy) helps manage duplicate and orphaned stdio MCP processes. Configure its backend command as `npx -y --prefer-online mcp-extract-video-frames@latest`: each new backend start checks the current package version, including starts after idle shutdown.
+
 Clients requiring a Windows executable path can use `npx.cmd`.
 The `extract_frames` tool takes an absolute `file` path and the same frame settings
 as the JavaScript API. Each setting describes its configured default in discovery.
 With no file argument, the CLI starts MCP over stdio; `mcp` is also an explicit
-subcommand. Local installations delegate to their installed CLI. An npx-managed
-MCP installation resolves the current published CLI for tool calls.
+subcommand. CLI and MCP share the same tool definitions and extraction functions
+from their installed package. A running process uses that version until restarted.
 
 ## Selection and defaults
 
@@ -103,7 +106,6 @@ library's `envFile` option to select another file. Explicit missing files are er
 | EXTRACT_VIDEO_FRAMES_FRAME_MAX_COUNT | 120 |
 | EXTRACT_VIDEO_FRAMES_FRAME_MAX_HEIGHT | 1080 |
 | EXTRACT_VIDEO_FRAMES_FRAME_CHANGE_THRESHOLD | 4.5 |
-| EXTRACT_VIDEO_FRAMES_DISCOVERY_CACHE_TTL_MS | 600000 |
 
 ## Timestamps and output
 

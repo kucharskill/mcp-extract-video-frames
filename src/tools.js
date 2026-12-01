@@ -4,6 +4,8 @@ import { loadConfig } from "./config.js";
 import { optionFields, timelineSchema } from "./options.js";
 import { extractFrames } from "./index.js";
 
+const packageInfo = JSON.parse(await readFile(new URL("../package.json",import.meta.url),"utf8"));
+
 function tool(defaults){
   return {
     name:"extract_frames",
@@ -21,13 +23,15 @@ function tool(defaults){
   };
 }
 export async function getToolManifest(){
-  const {name,version,description}=JSON.parse(await readFile(new URL("../package.json",import.meta.url),"utf8"));
+  const {name,version,description}=packageInfo;
   const definition=tool(loadConfig());
   return {protocol:1,serverInfo:{name,version,title:"Extract Video Frames",description},tools:[{...definition,inputSchema:z.toJSONSchema(definition.inputSchema,{target:"draft-7"})}]};
 }
-export async function executeTool(name,args){
-  if(name!=="extract_frames")throw new Error("Unknown tool: "+name);
-  const {file,...options}=tool(loadConfig()).inputSchema.parse(args);
-  try{const result=await extractFrames(file,options);return{content:[{type:"text",text:JSON.stringify(result)}],structuredContent:result};}
-  catch(error){return{isError:true,content:[{type:"text",text:JSON.stringify({message:error.message})}]};}
+export async function executeTool(name,args,{signal}={}){
+  try{
+    if(name!=="extract_frames")throw new Error("Unknown tool: "+name);
+    const {file,...options}=tool(loadConfig()).inputSchema.parse(args);
+    const result=await extractFrames(file,{...options,signal});
+    return{content:[{type:"text",text:JSON.stringify(result)}],structuredContent:result};
+  }catch(error){return{isError:true,content:[{type:"text",text:JSON.stringify({message:error.message})}]};}
 }
