@@ -10,6 +10,7 @@ import { resolveBinary } from "mcp-ffmpeg-runtime";
 import { describeSample, selectFrames } from "../src/frame-selection.js";
 import { originalTime } from "../src/timeline.js";
 import { getToolManifest } from "../src/tools.js";
+import { balancedSum } from "../src/frames.js";
 
 async function temporary(){await mkdir(".tmp",{recursive:true});return mkdtemp(resolve(".tmp","frames-"));}
 let fixtureRuntime;
@@ -19,6 +20,31 @@ async function fixture(directory){
   await ffmpeg(["-f","lavfi","-i","testsrc2=size=96x64:rate=10:duration=4","-c:v","mpeg4",file]);
   return file;
 }
+
+test("balanced sums preserve all terms with logarithmic expression depth",()=>{
+  assert.equal(balancedSum([]),"0");
+  assert.equal(balancedSum(["7"]),"7");
+  const expression=balancedSum(Array.from({length:20000},()=>"1"));
+  let depth=0, maximum=0;
+  for(const character of expression){if(character==="(")maximum=Math.max(maximum,++depth);else if(character===")")depth--;}
+  assert.equal(depth,0);assert.ok(maximum<=15);
+  assert.equal(Function(`return ${expression}`)(),20000);
+});
+
+test("real FFmpeg handles hundreds of retained intervals, offsets and selected indices",async()=>{
+  const directory=await temporary();
+  try{
+    const count=256, file=join(directory,"many-segments.mkv");
+    await ffmpeg(["-f","lavfi","-i",`testsrc2=size=64x64:rate=2:duration=${count*2}`,"-c:v","mpeg4",file]);
+    const timeline={originalSeconds:count*2,compactSeconds:count,segments:Array.from({length:count},(_,i)=>({originalStart:i*2,originalEnd:i*2+1,compactStart:i,compactEnd:i+1}))};
+    const result=await extractFrames(file,{outputDir:join(directory,"output"),frameMode:"interval",frameMaxCount:count,frameMaxHeight:64,frameIntervalSeconds:1,timeline});
+    assert.equal(result.count,count);
+    const manifest=JSON.parse(await readFile(result.manifest,"utf8"));
+    assert.deepEqual(manifest.frames.map(frame=>frame.compactSeconds),Array.from({length:count},(_,i)=>i));
+    assert.deepEqual(manifest.frames.map(frame=>frame.sourceSeconds),Array.from({length:count},(_,i)=>i*2));
+    assert.match(manifest.frames.at(-1).file,/frame-00-08-30-000-0256.png/);
+  }finally{await rm(directory,{recursive:true,force:true});}
+});
 test("environment defaults, explicit overrides and retained timelines are validated",async()=>{
   const directory=await temporary();
   try{

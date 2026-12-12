@@ -7,16 +7,24 @@ import { rm } from "node:fs/promises";
 import { describeSample, selectFrames } from "./frame-selection.js";
 import { runFfmpeg } from "./ffmpeg.js";
 
+// FFmpeg's expression parser has a bounded recursion depth, including binary sums.
+export function balancedSum(terms, start = 0, end = terms.length) {
+  if (end === start) return "0";
+  if (end - start === 1) return terms[start];
+  const middle = start + Math.floor((end - start) / 2);
+  return `(${balancedSum(terms, start, middle)}+${balancedSum(terms, middle, end)})`;
+}
+
 export function frameFilter(timeline, options) {
   const segments = timeline.segments;
-  const retained = segments.map((s) => `gte(t,${s.originalStart})*lt(t,${s.originalEnd})`).join("+");
+  const retained = balancedSum(segments.map((s) => `gte(t,${s.originalStart})*lt(t,${s.originalEnd})`));
   let removed = 0;
   const offsets = segments.map((segment) => {
     const total = segment.originalStart - segment.compactStart;
     const gap = total - removed; removed = total;
     return gap > 0 ? `gte(T,${segment.originalStart})*${gap}` : null;
   }).filter(Boolean);
-  const mapping = offsets.length ? `T-(${offsets.join("+")})` : "T";
+  const mapping = offsets.length ? `T-(${balancedSum(offsets)})` : "T";
   const interval = Math.max(options.frameIntervalSeconds || (options.frameMode === "changes" ? 0.2 : Math.min(60, Math.max(0.2, timeline.compactSeconds / 20))), timeline.compactSeconds / 19999);
   const filters = [`select='${retained}'`, `setpts='(${mapping})/TB'`, `select='isnan(prev_selected_t)+gte(t-prev_selected_t,${interval})'`];
   return { filter: filters.join(","), intervalSeconds: interval };
@@ -58,7 +66,7 @@ export async function renderSelectedFrames(source, directory, timeline, options,
     const selected = selectFrames(samples, options);
     if (!selected.length) return { directory, count: 0, status: "no_frames" };
     const script = join(directory, "render-filter.txt");
-    const indices = selected.map((sample) => `eq(n,${sample.index})`).join("+");
+    const indices = balancedSum(selected.map((sample) => `eq(n,${sample.index})`));
     await writeFile(script, `[0:V:0]${settings.filter},select='${indices}',scale=-2:'min(ih,${options.frameMaxHeight})'[frames]`);
     try {
       await runFfmpeg(["-loglevel", "error", "-y", "-i", source, "-/filter_complex", script, "-map", "[frames]", "-fps_mode", "vfr", "-enc_time_base", "1:1000", join(directory, "sample-%012d.png")], { signal: options.signal });
