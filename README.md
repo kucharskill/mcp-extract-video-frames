@@ -1,22 +1,7 @@
 # Extract Video Frames
 
 Turn local videos into a small, configurable set of PNG screenshots for slide
-references, illustrated notes, and visual review. Use the same extraction engine
-from JavaScript, the command line, or an MCP client.
-
-Requires Node.js 22.18+. FFmpeg is supplied by the JavaScript dependency
-`mcp-ffmpeg-runtime`, declared as `latest` and refreshed when preparing each new
-release. The resolved dependency is saved with the release for reproducible retries.
-The extractor omits a runtime preference, so the shared runtime defaults to
-`latest`. It manages the binary cache and its 24-hour catalog update checks.
-Subsequent extraction passes in the same process reuse the resolved command.
-System FFmpeg and FFprobe are not required. Optional runtime environment settings
-include `FFMPEG_CACHE_DIR`, `FFMPEG_CHANNEL`, `FFMPEG_OFFLINE`, and
-`FFMPEG_PREFERRED_RUNTIME`. The latter accepts `latest`, `cached`, `local`, an npm
-semver range, or a build ID. Cached/local preferences fall back to latest on a
-miss; offline mode strictly disables network access. FFmpeg has its own licenses.
-
-## CLI
+references, illustrated notes, and visual review.
 
 ```sh
 npx -y --prefer-online mcp-extract-video-frames@latest recording.mp4 --frame-max-count 40
@@ -26,6 +11,13 @@ npx -y --prefer-online mcp-extract-video-frames@latest --help
 The command returns JSON containing the output directory, manifest path, saved
 count, selection settings, cache status, and FFmpeg log path. Images are prepared
 for later inspection; extraction does not interpret their content.
+
+Requires Node.js 22.18+. FFmpeg is downloaded automatically when needed; a system
+installation is optional. Update checks occur at most once every 24 hours.
+Set `FFMPEG_PREFERRED_RUNTIME=cached` to prefer a downloaded copy, or `local` to
+prefer a system installation. Both fall back to the latest runtime if unavailable.
+Set `FFMPEG_OFFLINE=true` to disable network access, and `FFMPEG_CACHE_DIR` to
+choose its cache directory. FFmpeg has its own licenses.
 
 ## JavaScript
 
@@ -70,8 +62,7 @@ Clients requiring a Windows executable path can use `npx.cmd`.
 The `extract_frames` tool takes an absolute `file` path and the same frame settings
 as the JavaScript API. Each setting describes its configured default in discovery.
 With no file argument, the CLI starts MCP over stdio; `mcp` is also an explicit
-subcommand. CLI and MCP share the same tool definitions and extraction functions
-from their installed package. A running process uses that version until restarted.
+subcommand. A running server uses its installed version until restarted.
 
 ## Selection and defaults
 
@@ -91,8 +82,6 @@ spreads its limited selection over the full candidate timeline.
 Candidate scanning is bounded to about 20,000 frames. A short change between
 samples can be missed; moving overlays can produce extra images. Selection is a
 visual heuristic, not semantic slide recognition or a guarantee of completeness.
-The source is decoded during scanning, and selected images are rendered in a
-separate pass. Sparse output does not imply sparse decoding.
 
 ## Configuration
 
