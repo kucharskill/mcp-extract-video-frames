@@ -21,6 +21,28 @@ async function fixture(directory){
   return file;
 }
 
+test("literal percent paths preserve image numbering and never expand environment variables",async()=>{
+  const directory=await temporary();
+  try{
+    for(const name of ["ordinary", "percent %", "percent %PATH%", "spaces and Unicode żółć %PATH%"]){
+      const sourceDir=join(directory,name);await mkdir(sourceDir);
+      const file=await fixture(sourceDir), outputDir=join(sourceDir,"frames");
+      const result=await extractFrames(file,{outputDir,frameMode:"interval",frameMaxCount:4,frameMaxHeight:64});
+      assert.equal(result.directory,outputDir);assert.equal(result.manifest,join(outputDir,"manifest.json"));
+      assert.equal(result.count,4);
+      const manifest=JSON.parse(await readFile(result.manifest,"utf8"));
+      assert.equal(manifest.source,file);
+      const images=[];
+      for(const [index,frame] of manifest.frames.entries()){
+        assert.ok(frame.file.endsWith(`-${String(index+1).padStart(4,"0")}.png`));
+        const image=await readFile(join(outputDir,frame.file));assert.ok(image.length>0);images.push(image.toString("base64"));
+      }
+      assert.equal(new Set(images).size,4);
+      assert.ok(!(await readdir(outputDir)).some(name=>name.startsWith("sample-")));
+    }
+  }finally{await rm(directory,{recursive:true,force:true});}
+});
+
 test("balanced sums preserve all terms with logarithmic expression depth",()=>{
   assert.equal(balancedSum([]),"0");
   assert.equal(balancedSum(["7"]),"7");

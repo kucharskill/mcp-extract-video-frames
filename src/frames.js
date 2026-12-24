@@ -68,8 +68,10 @@ export async function renderSelectedFrames(source, directory, timeline, options,
     const script = join(directory, "render-filter.txt");
     const indices = balancedSum(selected.map((sample) => `eq(n,${sample.index})`));
     await writeFile(script, `[0:V:0]${settings.filter},select='${indices}',scale=-2:'min(ih,${options.frameMaxHeight})'[frames]`);
+    // image2 parses percent escapes across the entire path, not just the filename.
+    const outputPattern = join(directory.replaceAll("%", "%%"), "sample-%012d.png");
     try {
-      await runFfmpeg(["-loglevel", "error", "-y", "-i", source, "-/filter_complex", script, "-map", "[frames]", "-fps_mode", "vfr", "-enc_time_base", "1:1000", join(directory, "sample-%012d.png")], { signal: options.signal });
+      await runFfmpeg(["-loglevel", "error", "-y", "-i", source, "-/filter_complex", script, "-map", "[frames]", "-fps_mode", "vfr", "-enc_time_base", "1:1000", outputPattern], { signal: options.signal });
     } finally { await rm(script, { force: true }); }
     const files = (await readdir(directory)).filter((name) => /^sample-\d+\.png$/.test(name));
     if (files.length !== selected.length) throw new Error("Selected frame count does not match extracted images.");
