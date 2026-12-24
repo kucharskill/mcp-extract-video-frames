@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readFile, mkdir } from "node:fs/promises";
+import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -38,6 +38,24 @@ async function api(path, init = {}) {
   return response.json();
 }
 
+// Only the detached release worktree gets exact versions. On retry the tag already contains them.
+export async function pinMediaDependencies(directory, pkg, names) {
+  const lockPath = join(directory, "package-lock.json");
+  const lock = JSON.parse(await readFile(lockPath, "utf8"));
+  for (const name of names) {
+    if (pkg.dependencies[name] !== "latest") continue;
+    const version = lock.packages?.["node_modules/" + name]?.version;
+    if (lock.packages?.[""]?.dependencies?.[name] !== "latest" ||
+        typeof version !== "string" || !/^\d+\.\d+\.\d+$/.test(version)) {
+      throw new Error("Missing or invalid locked version for " + name);
+    }
+    pkg.dependencies[name] = version;
+    lock.packages[""].dependencies[name] = version;
+  }
+  await writeFile(join(directory, "package.json"), JSON.stringify(pkg, null, 2) + "\n");
+  await writeFile(lockPath, JSON.stringify(lock, null, 2) + "\n");
+}
+
 export async function releaseAll(cwd = process.cwd(), { base = baseline } = {}) {
   if (process.env.GITHUB_ACTIONS !== "true" || !process.env.GITHUB_TOKEN || !process.env.npm_execpath) throw new Error("Automatic releases must run in GitHub Actions with npm available.");
   git(cwd, "fetch", "origin", "refs/heads/main:refs/remotes/origin/main", "--tags");
@@ -52,8 +70,10 @@ export async function releaseAll(cwd = process.cwd(), { base = baseline } = {}) 
     try {
       if (!assigned) {
         const pkg = JSON.parse(await readFile(join(directory, "package.json"), "utf8"));
-        if (pkg.dependencies?.["mcp-ffmpeg-runtime"] === "latest") {
-          execFileSync(process.execPath, [process.env.npm_execpath, "update", "mcp-ffmpeg-runtime", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund"], { cwd: directory, stdio: "inherit" });
+        const refresh = ["mcp-ffmpeg-runtime"].filter(name => pkg.dependencies?.[name] === "latest");
+        if (refresh.length) {
+          execFileSync(process.execPath, [process.env.npm_execpath, "update", ...refresh, "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund"], { cwd: directory, stdio: "inherit" });
+          await pinMediaDependencies(directory, pkg, refresh);
         }
         const message = git(cwd, "log", "-1", "--format=%B", source);
         const instructions = [...message.matchAll(/^Release-Bump:\s*(\S+)\s*$/gm)];
